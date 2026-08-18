@@ -28,6 +28,14 @@ namespace BTCPayServer.Payments.Lightning
 
     public class LightningLikePaymentHandler : IPaymentMethodHandler, ILightningPaymentHandler
     {
+        /// <summary>
+        /// Server-owned context: the current BTCPay invoice id. Set by the invoice
+        /// controller before CreatePaymentPrompts() so lightning backends (CLINK)
+        /// can bind mandates to the real invoice instead of relying on the merchant
+        /// OrderId (which is non-unique and may not yet be persisted).
+        /// </summary>
+        public static readonly AsyncLocal<string?> CurrentBtcpayInvoiceId = new();
+
         public JsonSerializer Serializer { get; }
         public static readonly int LightningTimeout = 5000;
         readonly NBXplorerDashboard _Dashboard;

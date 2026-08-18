@@ -13,6 +13,7 @@ using BTCPayServer.Events;
 using BTCPayServer.HostedServices;
 using BTCPayServer.Logging;
 using BTCPayServer.Payments;
+using BTCPayServer.Payments.Lightning;
 using BTCPayServer.Rating;
 using BTCPayServer.Security.Greenfield;
 using BTCPayServer.Services.Apps;
@@ -245,7 +246,18 @@ namespace BTCPayServer.Controllers
                 await creationContext.BeforeFetchingRates();
                 await FetchRates(creationContext, cancellationToken);
 
-                await creationContext.CreatePaymentPrompts();
+                // Expose the real BTCPay invoice id to lightning backends (CLINK)
+                // via AsyncLocal so mandate auto-pay binds to the actual invoice,
+                // never by the non-unique merchant OrderId.
+                LightningLikePaymentHandler.CurrentBtcpayInvoiceId.Value = entity.Id;
+                try
+                {
+                    await creationContext.CreatePaymentPrompts();
+                }
+                finally
+                {
+                    LightningLikePaymentHandler.CurrentBtcpayInvoiceId.Value = null;
+                }
                 var contexts = creationContext.PaymentMethodContexts
                                               .Where(s => s.Value.Status is PaymentMethodContext.ContextStatus.WaitingForActivation or PaymentMethodContext.ContextStatus.Created)
                                               .Select(s => s.Value)
